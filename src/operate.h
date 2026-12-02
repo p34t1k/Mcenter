@@ -122,6 +122,7 @@ public:
 
     void putSuperBatteryModeValue(bool enabled) const;
 private:
+    void restoreFanCurves() const;   // re-push fan1/fan2 speed+temp steps and advanced mode (settings -> EC)
     int detectFan1Address() const;
     int detectBatteryThresholdAddress() const;
     int detectFanModeAddress() const;

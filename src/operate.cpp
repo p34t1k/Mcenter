@@ -437,10 +437,16 @@ void Operate::setUserMode(user_mode userMode) const {
             return;
     }
 
+    // don't clobber a user's custom fan curve with auto/silent just because the power
+    // mode (or AC/battery state) changed under it
+    Settings modeSettings;
+    if (modeSettings.isValueExist(settingsGroup + "fanModeAdvanced") && modeSettings.getValue(settingsGroup + "fanModeAdvanced").toBool())
+        fanMode = fan_mode::advanced_fan_mode;
+
     if (msiEcHelper.hasShiftMode()) {
         msiEcHelper.setShiftMode(shiftMode);
     }
-    
+
     if (msiEcHelper.hasFanMode()) {
         msiEcHelper.setFanMode(fanMode);
     }
@@ -563,6 +569,19 @@ void Operate::loadSettings() const {
     if (isUsbPowerShareSupport() && s.isValueExist(settingsGroup + "UsbPowerShare"))
         setUsbPowerShareState(s.getValue(settingsGroup + "UsbPowerShare").toBool());
 
+    restoreFanCurves();
+}
+
+void Operate::handleWakeEvent() const {
+    // the MSI EC re-initializes its registers on resume and loses the loaded curve tables,
+    // so re-reading live EC state and re-pushing the saved curves is required, not just
+    // re-flagging advanced mode (which leaves the fans stalled at whatever the EC reset to)
+    (void)updateEcData();
+    restoreFanCurves();
+}
+
+void Operate::restoreFanCurves() const {
+    Settings s;
     if (s.isValueExist(settingsGroup + "fan1SpeedSettings"))
         setFan1SpeedSettings(s.getValueVector(settingsGroup + "fan1SpeedSettings"));
     if (s.isValueExist(settingsGroup + "fan2SpeedSettings"))
@@ -571,12 +590,6 @@ void Operate::loadSettings() const {
         setFan1TempSettings(s.getValueVector(settingsGroup + "fan1TempSettings"));
     if (s.isValueExist(settingsGroup + "fan2TempSettings"))
         setFan2TempSettings(s.getValueVector(settingsGroup + "fan2TempSettings"));
-    if (s.isValueExist(settingsGroup + "fanModeAdvanced"))
-        setFanModeAdvanced(s.getValue(settingsGroup + "fanModeAdvanced").toBool());
-}
-
-void Operate::handleWakeEvent() const {
-    Settings s;
     if (s.isValueExist(settingsGroup + "fanModeAdvanced"))
         setFanModeAdvanced(s.getValue(settingsGroup + "fanModeAdvanced").toBool());
 }
